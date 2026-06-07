@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${item.title} + ' — ThriftFlip'">Item — ThriftFlip</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        :root {
+            --bg: #fef5fa; --surface: #ffffff; --surface-2: #fef1f7;
+            --border: #f5d4e3; --pink: #ff6fb5; --pink-hot: #ff3d92;
+            --lilac: #b794f4; --mint: #6ee7b7; --gold: #ffd54f; --chrome: #c9c9d9;
+            --ink: #2b1a3d; --text-muted: #8b6f8e;
+            --success: #10b981; --success-bg: #d1fae5;
+            --danger: #ef4444; --danger-bg: #fee2e2;
+            --info: #60a5fa; --info-bg: #dbeafe;
+        }
+        body { background: var(--bg); color: var(--ink); min-height: 100vh; font-family: 'Comic Sans MS', 'Chalkboard SE', 'Comic Neue', system-ui, sans-serif; }
+        a { color: var(--pink-hot); text-decoration: none; }
+        .navbar { background: var(--surface); border-bottom: 3px solid var(--pink); padding: 0 2rem; display: flex; align-items: center; justify-content: space-between; height: 70px; box-shadow: 0 4px 24px rgba(255,111,181,0.15); }
+        .navbar-brand { display: flex; align-items: center; gap: 0.7rem; font-size: 1.5rem; font-weight: 900; color: var(--pink-hot); letter-spacing: -0.5px; text-shadow: 1.5px 1.5px 0 var(--lilac); }
+        .navbar-brand .accent { color: var(--lilac); text-shadow: 1.5px 1.5px 0 var(--pink); }
+        .brand-icon { width: 42px; height: 42px; background: conic-gradient(from 45deg, #ff6fb5, #b794f4, #6ee7b7, #ffd54f, #ff6fb5); border-radius: 50%; display: flex; align-items: center; justify-content: center; position: relative; }
+        .brand-icon::before { content: ''; position: absolute; inset: 4px; background: var(--surface); border-radius: 50%; }
+        .brand-icon svg { width: 22px; height: 22px; fill: var(--pink-hot); position: relative; z-index: 1; }
+        .navbar-nav { display: flex; align-items: center; gap: 1.25rem; list-style: none; }
+        .navbar-nav a { color: var(--ink); font-size: 0.9rem; font-weight: 700; }
+        .user-badge { background: linear-gradient(135deg, var(--pink) 0%, var(--lilac) 100%); color: var(--surface); border-radius: 999px; padding: 0.35rem 0.95rem; font-size: 0.8rem; font-weight: 800; }
+
+        .btn { display: inline-flex; align-items: center; padding: 0.55rem 1.15rem; border-radius: 999px; border: 2px solid transparent; font-size: 0.85rem; font-weight: 800; cursor: pointer; transition: all 0.2s; text-decoration: none; font-family: inherit; }
+        .btn-primary { background: linear-gradient(135deg, var(--pink-hot) 0%, var(--lilac) 100%); color: var(--surface); }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(255,61,146,0.4); }
+        .btn-outline { background: var(--surface); color: var(--ink); border-color: var(--border); }
+        .btn-outline:hover { background: var(--surface-2); border-color: var(--pink); color: var(--pink-hot); }
+        .btn-danger { background: var(--surface); color: var(--danger); border-color: var(--danger); }
+        .btn-danger:hover { background: var(--danger); color: var(--surface); }
+        .btn-sm { padding: 0.32rem 0.85rem; font-size: 0.78rem; }
+
+        .main { max-width: 920px; margin: 0 auto; padding: 2rem 1.5rem; }
+        .breadcrumb { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.5rem; }
+
+        .detail-card { background: var(--surface); border: 3px solid var(--pink); border-radius: 28px; overflow: hidden; box-shadow: 0 0 0 6px var(--surface), 0 0 0 9px var(--lilac), 0 16px 50px rgba(255,111,181,0.2); position: relative; }
+        .detail-card.staple::after {
+            content: 'STAPLE ★'; position: absolute; top: 20px; right: -42px;
+            background: conic-gradient(from 0deg, var(--gold), var(--pink), var(--lilac), var(--mint), var(--gold));
+            color: var(--ink); padding: 0.4rem 3.2rem; font-size: 0.78rem; font-weight: 900;
+            letter-spacing: 2.5px; transform: rotate(45deg); z-index: 3;
+            box-shadow: 0 4px 12px rgba(255,213,79,0.5);
+        }
+
+        .status-stripe-large { height: 8px; }
+        .status-stripe-large.sourced       { background: var(--chrome); }
+        .status-stripe-large.cleaning      { background: var(--info); }
+        .status-stripe-large.listed        { background: linear-gradient(90deg, var(--pink) 0%, var(--lilac) 100%); }
+        .status-stripe-large.offer_pending { background: linear-gradient(90deg, var(--gold) 0%, var(--pink) 100%); }
+        .status-stripe-large.sold          { background: var(--success); }
+        .status-stripe-large.shipped       { background: linear-gradient(90deg, var(--success) 0%, var(--mint) 100%); }
+        .status-stripe-large.returned      { background: var(--danger); opacity: 0.6; }
+        .status-stripe-large.kept          { background: var(--lilac); }
+
+        .hero { padding: 2.5rem 2rem 1.75rem; background: linear-gradient(135deg, var(--surface-2) 0%, var(--surface) 100%); border-bottom: 2px dashed var(--border); position: relative; }
+        .brand-hero { font-size: 0.85rem; font-weight: 800; color: var(--lilac); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 0.4rem; }
+        .item-title { font-size: 2rem; font-weight: 900; letter-spacing: -0.5px; color: var(--ink); margin-bottom: 0.5rem; line-height: 1.15; text-shadow: 2px 2px 0 var(--pink); }
+        .size-line { font-size: 1rem; color: var(--text-muted); margin-bottom: 1rem; }
+        .size-line strong { color: var(--ink); font-weight: 800; }
+
+        .stars-large { display: inline-flex; gap: 0.2rem; font-size: 1.4rem; margin-bottom: 1rem; }
+        .star-filled { color: var(--gold); }
+        .star-empty { color: var(--border); }
+
+        .badges-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+        .badge { display: inline-block; padding: 0.3rem 0.85rem; border-radius: 999px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; }
+        .badge-category    { background: var(--surface); color: var(--pink-hot); border: 1.5px solid var(--pink); }
+        .badge-marketplace { background: var(--info-bg); color: var(--info); border: 1.5px solid var(--info); }
+        .badge-condition   { background: #fef3c7; color: #b45309; border: 1.5px solid #fcd34d; }
+        .badge-source      { background: var(--surface); color: var(--text-muted); border: 1.5px solid var(--border); }
+        .badge-status-sourced       { background: #f3f4f6; color: #6b7280; border: 1.5px solid var(--chrome); }
+        .badge-status-cleaning      { background: var(--info-bg); color: var(--info); border: 1.5px solid var(--info); }
+        .badge-status-listed        { background: #fce7f3; color: var(--pink-hot); border: 1.5px solid var(--pink); }
+        .badge-status-offer_pending { background: #fef3c7; color: #b45309; border: 1.5px solid var(--gold); }
+        .badge-status-sold          { background: var(--success-bg); color: var(--success); border: 1.5px solid var(--success); }
+        .badge-status-shipped       { background: var(--success-bg); color: var(--success); border: 1.5px solid var(--mint); }
+        .badge-status-returned      { background: var(--danger-bg); color: var(--danger); border: 1.5px solid var(--danger); }
+        .badge-status-kept          { background: #ede9fe; color: var(--lilac); border: 1.5px solid var(--lilac); }
+
+        .body-section { padding: 2rem; }
+        .section-title { font-size: 0.78rem; color: var(--pink-hot); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 0.85rem; font-weight: 900; display: flex; align-items: center; gap: 0.5rem; }
+        .section-title::before { content: '♡'; color: var(--pink); }
+
+        .profit-hero {
+            border-radius: 24px; padding: 2rem; margin-bottom: 1.75rem;
+            display: flex; align-items: center; gap: 1.5rem;
+            border: 3px solid;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+        }
+        .profit-hero.gain   { background: var(--success-bg); border-color: var(--success); }
+        .profit-hero.loss   { background: var(--danger-bg);  border-color: var(--danger); }
+        .profit-hero.unsold { background: var(--surface-2); border-color: var(--border); }
+        .profit-hero-icon { font-size: 3rem; }
+        .profit-hero-info { flex: 1; }
+        .profit-hero-label { font-size: 0.85rem; font-weight: 800; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 0.5rem; }
+        .profit-hero.gain   .profit-hero-label { color: var(--success); }
+        .profit-hero.loss   .profit-hero-label { color: var(--danger); }
+        .profit-hero.unsold .profit-hero-label { color: var(--text-muted); }
+        .profit-hero-value { font-size: 3.2rem; font-weight: 900; letter-spacing: -1.5px; line-height: 1; }
+        .profit-hero.gain   .profit-hero-value { color: var(--success); }
+        .profit-hero.loss   .profit-hero-value { color: var(--danger); }
+        .profit-hero.unsold .profit-hero-value { color: var(--text-muted); font-size: 1.5rem; }
+        .roi-large {
+            display: inline-block; margin-top: 0.5rem;
+            background: var(--surface); padding: 0.4rem 1rem; border-radius: 999px;
+            font-size: 1rem; font-weight: 900; border: 2px solid;
+        }
+        .profit-hero.gain .roi-large { color: var(--success); border-color: var(--success); }
+        .profit-hero.loss .roi-large { color: var(--danger);  border-color: var(--danger); }
+
+        .price-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 0.85rem; margin-bottom: 1.5rem;
+        }
+        .price-card {
+            background: var(--surface-2); border: 2px solid var(--border); border-radius: 18px;
+            padding: 0.95rem 1.1rem;
+        }
+        .price-card-label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 800; margin-bottom: 0.3rem; }
+        .price-card-value { font-size: 1.3rem; color: var(--ink); font-weight: 900; }
+        .price-card.cost   { border-color: var(--danger); }
+        .price-card.listing{ border-color: var(--pink); }
+        .price-card.sold   { border-color: var(--success); }
+        .price-card.fees   { border-color: var(--lilac); }
+        .price-card.cost   .price-card-label { color: var(--danger); }
+        .price-card.listing.price-card-label { color: var(--pink-hot); }
+        .price-card.sold   .price-card-label { color: var(--success); }
+        .price-card.fees   .price-card-label { color: var(--lilac); }
+
+        .timeline-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 0.85rem; margin-bottom: 1.5rem;
+        }
+        .timeline-card { background: var(--surface-2); border: 2px solid var(--border); border-radius: 18px; padding: 0.9rem; }
+        .timeline-icon { font-size: 1.4rem; margin-bottom: 0.35rem; }
+        .timeline-label { font-size: 0.68rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 800; margin-bottom: 0.25rem; }
+        .timeline-date { font-size: 0.95rem; font-weight: 800; color: var(--ink); }
+
+        .quality-section { margin-bottom: 1.75rem; }
+        .quality-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; }
+        .quality-card { background: var(--surface-2); border: 2px solid var(--border); border-radius: 18px; padding: 0.95rem 1.1rem; }
+        .quality-card-header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; }
+        .quality-card-label { font-size: 0.82rem; color: var(--ink); font-weight: 800; }
+        .quality-card-score { font-size: 1.2rem; color: var(--pink-hot); font-weight: 900; }
+        .quality-card-bar { height: 8px; background: var(--surface); border-radius: 4px; overflow: hidden; }
+        .quality-card-fill { height: 100%; background: linear-gradient(90deg, var(--pink) 0%, var(--lilac) 100%); border-radius: 4px; }
+
+        .engagement-hero {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        .eng-hero-card {
+            background: linear-gradient(135deg, var(--surface-2) 0%, var(--surface) 100%);
+            border: 2px solid var(--border); border-radius: 20px;
+            padding: 1rem; text-align: center;
+        }
+        .eng-hero-icon { font-size: 1.6rem; margin-bottom: 0.3rem; }
+        .eng-hero-value { font-size: 1.6rem; font-weight: 900; color: var(--pink-hot); line-height: 1; }
+        .eng-hero-label { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 800; margin-top: 0.25rem; }
+
+        .mood-section, .flaw-section, .desc-section, .notes-section {
+            margin-bottom: 1.5rem; padding: 1.15rem 1.3rem;
+            border-radius: 18px;
+        }
+        .mood-section { background: #ede9fe; border-left: 5px solid var(--lilac); }
+        .flaw-section { background: #fef3c7; border-left: 5px solid var(--gold); }
+        .desc-section { background: var(--surface-2); border: 2px dashed var(--border); }
+        .notes-section { background: var(--surface-2); border-left: 5px solid var(--pink-hot); }
+        .text-block { line-height: 1.7; font-size: 0.95rem; color: var(--ink); }
+        .text-block.italic { font-style: italic; }
+
+        .feature-flags { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.5rem; }
+        .feature-flag { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 1rem; border-radius: 999px; font-size: 0.78rem; font-weight: 800; background: var(--surface-2); border: 2px solid var(--border); color: var(--text-muted); letter-spacing: 0.5px; text-transform: uppercase; }
+        .feature-flag.active { background: var(--success-bg); border-color: var(--success); color: var(--success); }
+        .feature-flag.staple-active { background: #fef3c7; border-color: var(--gold); color: #b45309; }
+
+        .info-rows { padding: 0.5rem 0 1rem; border-top: 2px dashed var(--border); }
+        .info-row { display: flex; padding: 0.65rem 0; font-size: 0.9rem; }
+        .info-key { flex: 0 0 200px; color: var(--pink-hot); font-weight: 800; text-transform: uppercase; letter-spacing: 1px; font-size: 0.72rem; padding-top: 0.15rem; }
+        .info-val { color: var(--ink); font-weight: 600; flex: 1; }
+
+        .action-row { display: flex; gap: 0.75rem; padding-top: 1.25rem; border-top: 2px dashed var(--border); }
+    </style>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" th:href="@{/items}">
+        <span class="brand-icon"><svg viewBox="0 0 24 24"><path d="M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2H3v3a4 4 0 0 0 4 4v6a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-6a4 4 0 0 0 4-4V6h-5z"/></svg></span>
+        <span><span class="accent">Thrift</span>Flip</span>
+    </a>
+    <ul class="navbar-nav">
+        <li><a th:href="@{/items}">my flips</a></li>
+        <li><span class="user-badge" sec:authentication="name">user</span></li>
+        <li>
+            <form th:action="@{/auth/logout}" method="post" style="display:inline">
+                <button type="submit" class="btn btn-outline btn-sm">logout</button>
+            </form>
+        </li>
+    </ul>
+</nav>
+
+<div class="main">
+    <div class="breadcrumb">
+        <a th:href="@{/items}">my flips</a> ♡ <span th:text="${item.title}"></span>
+    </div>
+
+    <div class="detail-card" th:classappend="${item.staplePiece} ? 'staple' : ''">
+        <div class="status-stripe-large" th:classappend="${#strings.toLowerCase(item.status.name())}"></div>
+
+        <div class="hero">
+            <div class="brand-hero" th:text="${item.brand != null and !item.brand.isBlank() ? item.brand : 'no brand'}"></div>
+            <div class="item-title" th:text="${item.title}"></div>
+            <div class="size-line">
+                <span th:if="${item.size != null and !item.size.isBlank()}">size <strong th:text="${item.size}"></strong></span>
+                <span th:if="${item.size != null and item.colorway != null and !item.colorway.isBlank()}"> · </span>
+                <span th:if="${item.colorway != null and !item.colorway.isBlank()}" th:text="${item.colorway}"></span>
+            </div>
+
+            <div class="stars-large" th:if="${item.flipRating != null}">
+                <span th:each="i : ${#numbers.sequence(1,5)}"
+                      th:classappend="${i &lt;= item.flipRating} ? 'star-filled' : 'star-empty'"
+                      th:text="${i &lt;= item.flipRating} ? '★' : '☆'"></span>
+            </div>
+
+            <div class="badges-row">
+                <span class="badge"
+                      th:classappend="'badge-status-' + ${#strings.toLowerCase(item.status.name())}"
+                      th:text="${#strings.replace(item.status.name(),'_',' ')}"></span>
+                <span class="badge badge-category"
+                      th:text="${#strings.replace(item.category.name(),'_',' ')}"></span>
+                <span class="badge badge-marketplace" th:if="${item.marketplace != null}"
+                      th:text="${#strings.replace(item.marketplace.name(),'_',' ')}"></span>
+                <span class="badge badge-condition"
+                      th:text="${#strings.replace(item.condition.name(),'_',' ')}"></span>
+                <span class="badge badge-source" th:if="${item.sourceType != null}"
+                      th:text="'from ' + ${#strings.replace(item.sourceType.name(),'_',' ')}"></span>
+            </div>
+        </div>
+
+        <div class="body-section">
+
+            <!-- Profit hero -->
+            <div th:if="${item.netProfit != null}"
+                 th:classappend="${item.netProfit.signum() &gt;= 0 ? 'gain' : 'loss'}"
+                 class="profit-hero">
+                <div class="profit-hero-icon" th:text="${item.netProfit.signum() &gt;= 0 ? '💸' : '😬'}"></div>
+                <div class="profit-hero-info">
+                    <div class="profit-hero-label" th:text="${item.netProfit.signum() &gt;= 0 ? 'net profit' : 'net loss'}"></div>
+                    <div class="profit-hero-value" th:text="'€' + ${item.netProfit}"></div>
+                    <span class="roi-large" th:if="${item.roiPercent != null}"
+                          th:text="${item.roiPercent} + '% ROI'"></span>
+                </div>
+            </div>
+            <div th:if="${item.netProfit == null}" class="profit-hero unsold">
+                <div class="profit-hero-icon">🛍</div>
+                <div class="profit-hero-info">
+                    <div class="profit-hero-label">not sold yet</div>
+                    <div class="profit-hero-value">
+                        <span th:if="${item.listingPrice != null and item.purchasePrice != null}"
+                              th:text="'estimated ~ €' + ${item.listingPrice.subtract(item.purchasePrice)}"></span>
+                        <span th:unless="${item.listingPrice != null and item.purchasePrice != null}">no listing yet</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Price grid -->
+            <div class="price-grid">
+                <div class="price-card cost" th:if="${item.purchasePrice != null}">
+                    <div class="price-card-label">purchase</div>
+                    <div class="price-card-value" th:text="'€' + ${item.purchasePrice}"></div>
+                </div>
+                <div class="price-card listing" th:if="${item.listingPrice != null}">
+                    <div class="price-card-label">listed</div>
+                    <div class="price-card-value" th:text="'€' + ${item.listingPrice}"></div>
+                </div>
+                <div class="price-card sold" th:if="${item.soldPrice != null}">
+                    <div class="price-card-label">sold</div>
+                    <div class="price-card-value" th:text="'€' + ${item.soldPrice}"></div>
+                </div>
+                <div class="price-card fees" th:if="${item.shippingCost != null}">
+                    <div class="price-card-label">shipping</div>
+                    <div class="price-card-value" th:text="'€' + ${item.shippingCost}"></div>
+                </div>
+                <div class="price-card fees" th:if="${item.platformFee != null}">
+                    <div class="price-card-label">platform fee</div>
+                    <div class="price-card-value" th:text="'€' + ${item.platformFee}"></div>
+                </div>
+                <div class="price-card fees" th:if="${item.refurbCost != null}">
+                    <div class="price-card-label">refurb cost</div>
+                    <div class="price-card-value" th:text="'€' + ${item.refurbCost}"></div>
+                </div>
+            </div>
+
+            <!-- Timeline -->
+            <div class="timeline-grid"
+                 th:if="${item.sourcedDate != null or item.listedDate != null or item.soldDate != null}">
+                <div class="timeline-card" th:if="${item.sourcedDate != null}">
+                    <div class="timeline-icon">🛍</div>
+                    <div class="timeline-label">sourced</div>
+                    <div class="timeline-date" th:text="${#temporals.format(item.sourcedDate, 'dd MMM yyyy')}"></div>
+                </div>
+                <div class="timeline-card" th:if="${item.listedDate != null}">
+                    <div class="timeline-icon">📸</div>
+                    <div class="timeline-label">listed</div>
+                    <div class="timeline-date" th:text="${#temporals.format(item.listedDate, 'dd MMM yyyy')}"></div>
+                </div>
+                <div class="timeline-card" th:if="${item.soldDate != null}">
+                    <div class="timeline-icon">💸</div>
+                    <div class="timeline-label">sold</div>
+                    <div class="timeline-date" th:text="${#temporals.format(item.soldDate, 'dd MMM yyyy')}"></div>
+                </div>
+            </div>
+
+            <!-- Engagement hero -->
+            <div class="engagement-hero"
+                 th:if="${(item.views != null and item.views &gt; 0) or (item.likes != null and item.likes &gt; 0) or (item.offersReceived != null and item.offersReceived &gt; 0)}">
+                <div class="eng-hero-card">
+                    <div class="eng-hero-icon">👁</div>
+                    <div class="eng-hero-value" th:text="${item.views != null ? item.views : 0}"></div>
+                    <div class="eng-hero-label">views</div>
+                </div>
+                <div class="eng-hero-card">
+                    <div class="eng-hero-icon">♡</div>
+                    <div class="eng-hero-value" th:text="${item.likes != null ? item.likes : 0}"></div>
+                    <div class="eng-hero-label">likes</div>
+                </div>
+                <div class="eng-hero-card">
+                    <div class="eng-hero-icon">💌</div>
+                    <div class="eng-hero-value" th:text="${item.offersReceived != null ? item.offersReceived : 0}"></div>
+                    <div class="eng-hero-label">offers</div>
+                </div>
+            </div>
+
+            <!-- Quality scores -->
+            <div class="quality-section"
+                 th:if="${item.demandScore != null or item.conditionScore != null or item.photoQuality != null}">
+                <div class="section-title">quality breakdown</div>
+                <div class="quality-grid">
+                    <div class="quality-card" th:if="${item.demandScore != null}">
+                        <div class="quality-card-header">
+                            <span class="quality-card-label">🔥 demand</span>
+                            <span class="quality-card-score" th:text="${item.demandScore} + '/10'"></span>
+                        </div>
+                        <div class="quality-card-bar">
+                            <div class="quality-card-fill" th:style="'width:' + (${item.demandScore} * 10) + '%'"></div>
+                        </div>
+                    </div>
+                    <div class="quality-card" th:if="${item.conditionScore != null}">
+                        <div class="quality-card-header">
+                            <span class="quality-card-label">✨ condition</span>
+                            <span class="quality-card-score" th:text="${item.conditionScore} + '/10'"></span>
+                        </div>
+                        <div class="quality-card-bar">
+                            <div class="quality-card-fill" th:style="'width:' + (${item.conditionScore} * 10) + '%'"></div>
+                        </div>
+                    </div>
+                    <div class="quality-card" th:if="${item.photoQuality != null}">
+                        <div class="quality-card-header">
+                            <span class="quality-card-label">📸 photo quality</span>
+                            <span class="quality-card-score" th:text="${item.photoQuality} + '/10'"></span>
+                        </div>
+                        <div class="quality-card-bar">
+                            <div class="quality-card-fill" th:style="'width:' + (${item.photoQuality} * 10) + '%'"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mood-section" th:if="${item.moodTags != null and !item.moodTags.isBlank()}">
+                <div class="section-title">mood &amp; vibes</div>
+                <p class="text-block italic" th:text="${item.moodTags}"></p>
+            </div>
+
+            <div class="flaw-section" th:if="${item.flawNotes != null and !item.flawNotes.isBlank()}">
+                <div class="section-title">⚠ flaws / honest notes</div>
+                <p class="text-block" th:text="${item.flawNotes}"></p>
+            </div>
+
+            <div class="feature-flags">
+                <span class="feature-flag" th:classappend="${item.staplePiece} ? 'staple-active' : ''"
+                      th:text="${item.staplePiece} ? '★ staple piece' : '✗ not a staple'"></span>
+                <span class="feature-flag" th:classappend="${item.authenticated} ? 'active' : ''"
+                      th:text="${item.authenticated} ? '✓ authenticated' : '✗ not authenticated'"></span>
+                <span class="feature-flag" th:classappend="${item.crossListed} ? 'active' : ''"
+                      th:text="${item.crossListed} ? '↔ cross-listed' : ''"></span>
+                <span class="feature-flag" th:classappend="${item.bundleDeal} ? 'active' : ''"
+                      th:text="${item.bundleDeal} ? '📦 bundle deal' : ''"></span>
+            </div>
+
+            <div class="desc-section" th:if="${item.listingDescription != null and !item.listingDescription.isBlank()}">
+                <div class="section-title">listing description</div>
+                <p class="text-block" th:text="${item.listingDescription}"></p>
+            </div>
+
+            <div class="notes-section" th:if="${item.personalNotes != null and !item.personalNotes.isBlank()}">
+                <div class="section-title">personal notes</div>
+                <p class="text-block" th:text="${item.personalNotes}"></p>
+            </div>
+
+            <div class="info-rows">
+                <div class="info-row" th:if="${item.sourceLocation != null and !item.sourceLocation.isBlank()}">
+                    <div class="info-key">sourced from</div>
+                    <div class="info-val" th:text="${item.sourceLocation}"></div>
+                </div>
+                <div class="info-row" th:if="${item.buyerHandle != null and !item.buyerHandle.isBlank()}">
+                    <div class="info-key">buyer</div>
+                    <div class="info-val" th:text="${item.buyerHandle}"></div>
+                </div>
+                <div class="info-row" th:if="${item.addedBy != null}">
+                    <div class="info-key">added by</div>
+                    <div class="info-val" th:text="${item.addedBy}"></div>
+                </div>
+            </div>
+
+            <div class="action-row">
+                <a th:href="@{/items}" class="btn btn-outline">back</a>
+                <a th:href="@{/items/edit/{id}(id=${item.id})}"
+                   class="btn btn-primary" sec:authorize="hasRole('ADMIN')">edit</a>
+                <form th:action="@{/items/delete/{id}(id=${item.id})}" method="post"
+                      sec:authorize="hasRole('ADMIN')" onsubmit="return confirm('Remove this item?')">
+                    <button type="submit" class="btn btn-danger">delete</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>
